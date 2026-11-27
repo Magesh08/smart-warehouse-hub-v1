@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     )
 
     # ── PostgreSQL ──────────────────────────────────────────────
+    DATABASE_URL: str = ""
+    DB_SSL: bool = False
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5435
     POSTGRES_USER: str = "boulty"
@@ -81,6 +83,8 @@ class Settings(BaseSettings):
     @property
     def database_url(self) -> str:
         """Sync driver URL (used by Alembic offline mode)."""
+        if self.DATABASE_URL:
+            return self.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://", 1)
         password_part = f":{self.POSTGRES_PASSWORD}" if self.POSTGRES_PASSWORD else ""
         return (
             f"postgresql://{self.POSTGRES_USER}{password_part}"
@@ -90,11 +94,26 @@ class Settings(BaseSettings):
     @property
     def async_database_url(self) -> str:
         """Async driver URL (used by SQLAlchemy async engine)."""
+        if self.DATABASE_URL:
+            url = self.DATABASE_URL
+            if url.startswith("postgres://"):
+                url = "postgresql+asyncpg://" + url[len("postgres://"):]
+            elif url.startswith("postgresql://"):
+                url = "postgresql+asyncpg://" + url[len("postgresql://"):]
+            # asyncpg does not accept sslmode/channel_binding query params; handled via connect_args
+            return url.split("?")[0]
         password_part = f":{self.POSTGRES_PASSWORD}" if self.POSTGRES_PASSWORD else ""
         return (
             f"postgresql+asyncpg://{self.POSTGRES_USER}{password_part}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
+
+    @property
+    def async_connect_args(self) -> dict:
+        """Extra asyncpg connect_args (enables SSL for Neon/Render when configured)."""
+        if self.DB_SSL or "sslmode=require" in self.DATABASE_URL:
+            return {"ssl": "require"}
+        return {}
 
 
 # ── Singleton instance — import this everywhere ────────────────

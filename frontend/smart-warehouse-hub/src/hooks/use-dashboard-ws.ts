@@ -46,7 +46,8 @@ export function useDashboardWebSocket(options?: Partial<ReconnectOptions>) {
     retryCountRef.current = 0;
 
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const wsUrl = `${proto}://${window.location.host}/ws/dashboard`;
+    const wsBase = import.meta.env.VITE_WS_URL || `${proto}://${window.location.host}`;
+    const wsUrl = `${wsBase}/ws/dashboard`;
 
     const connect = () => {
       if (!isMountedRef.current) return;

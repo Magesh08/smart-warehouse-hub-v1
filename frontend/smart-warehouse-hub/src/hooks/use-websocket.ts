@@ -53,7 +53,8 @@ export function useWarehouseWebSocket(
     if (!isMountedRef.current) return;
 
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const wsUrl = `${proto}://${window.location.host}/ws/warehouse`;
+    const wsBase = import.meta.env.VITE_WS_URL || `${proto}://${window.location.host}`;
+    const wsUrl = `${wsBase}/ws/warehouse`;
 
     console.log(`📡 Connecting to Warehouse Real-time Event Channel: ${wsUrl} (attempt ${retryCountRef.current + 1})`);
     updateState({ reconnecting: retryCountRef.current > 0, retryCount: retryCountRef.current });

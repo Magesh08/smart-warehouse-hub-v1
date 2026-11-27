@@ -5,8 +5,8 @@ import { componentTagger } from "lovable-tagger";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
-  // Base path for production build — served at /warehouseapp/ by Nginx
-  base: mode === "production" ? "/smartwarehouseapp/" : "/",
+  // Base path: "/" on Vercel or dev; "/smartwarehouseapp/" for Nginx production build
+  base: process.env.VITE_BASE_PATH ?? (process.env.VERCEL ? "/" : mode === "production" ? "/smartwarehouseapp/" : "/"),
 
   server: {
     host: "::",
