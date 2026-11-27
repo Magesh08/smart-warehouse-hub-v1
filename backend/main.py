@@ -1,16 +1,23 @@
 """
 boulty-v1 — FastAPI main application
 """
+import asyncio
 import logging
 import sys
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+from fastapi import FastAPI, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from backend.core.config import settings
+from backend.db import get_db
 
 # Add project root to path so `backend.*` imports work
 sys.path.insert(0, ".")
@@ -23,6 +30,7 @@ from backend.routers.orders import router as orders_router
 from backend.routers.auth import router as auth_router, user_router
 from backend.routers.dashboard_api import router as dashboard_api_router
 from backend.routers.warehouse_ws import router as warehouse_ws_router
+from backend.core.event_publisher import publisher_lifespan
 
 logging.basicConfig(
     level=logging.INFO,
@@ -35,9 +43,11 @@ from backend.core.uptime import get_uptime_seconds, get_uptime_human
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("🚀 boulty-v1 backend starting...")
-    yield
-    logger.info("🛑 boulty-v1 backend shutting down.")
+    # Combine event publisher lifespan with app lifespan
+    async with publisher_lifespan(app):
+        logger.info("🚀 boulty-v1 backend starting...")
+        yield
+        logger.info("🛑 boulty-v1 backend shutting down.")
 
 
 app = FastAPI(
@@ -120,15 +130,31 @@ app.include_router(warehouse_ws_router)
 
 # ── Root health endpoint ──
 @app.get("/api/health")
-async def root_health():
+async def root_health(db: AsyncSession = Depends(get_db)):
     uptime = get_uptime_seconds()
+
+    # Check database connectivity
+    db_status = "ok"
+    db_latency = 0
+    try:
+        t0 = time.time()
+        await db.execute(select(1))
+        db_latency = round((time.time() - t0) * 1000, 2)
+    except Exception as e:
+        db_status = "error"
+        logger.warning(f"Database health check failed: {e}")
+
     return {
-        "status": "ok",
+        "status": "ok" if db_status == "ok" else "degraded",
         "service": "boulty-v1",
         "version": "1.0.0",
         "uptime_seconds": uptime,
         "uptime_human": get_uptime_human(uptime),
         "timestamp": time.time(),
+        "database": {
+            "status": db_status,
+            "latency_ms": db_latency,
+        },
     }
 
 

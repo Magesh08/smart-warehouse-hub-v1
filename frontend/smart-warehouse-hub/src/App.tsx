@@ -5,6 +5,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { useWarehouseWebSocket } from "./hooks/use-websocket";
+import { useDashboardWebSocket } from "./hooks/use-dashboard-ws";
+import { useConnectionMonitor } from "./hooks/use-db-health";
 import Dashboard from "./pages/Dashboard";
 import WarehouseMap from "./pages/WarehouseMap";
 import Inventory from "./pages/Inventory";
@@ -19,15 +22,30 @@ import Environment from "./pages/Environment";
 import ActivityTimeline from "./pages/ActivityTimeline";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
+import { ConnectionStatus } from "@/components/common/ConnectionStatus";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
       staleTime: 10_000,
+      // Deduplicate requests made within 2 seconds
+      refetchInterval: false,
     },
   },
 });
+
+/** WebSocket initialization component - no UI, just side effects */
+function WebSocketInitializer() {
+  const { setWebsocketStatus, setWebsocketReconnecting } = useConnectionMonitor();
+
+  useWarehouseWebSocket(undefined, (state) => {
+    setWebsocketStatus(state.connected);
+    setWebsocketReconnecting(state.reconnecting);
+  });
+  useDashboardWebSocket();
+  return null;
+}
 
 /** Redirects to /login if the user is not authenticated */
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -59,6 +77,10 @@ const App = () => (
       <Sonner />
       <BrowserRouter basename={import.meta.env.PROD ? "/smartwarehouseapp" : "/"}>
         <AuthProvider>
+          {/* Initialize WebSockets globally */}
+          <WebSocketInitializer />
+          {/* Connection status indicator */}
+          <ConnectionStatus />
           <Routes>
             {/* Public route */}
             <Route path="/login" element={<Login />} />

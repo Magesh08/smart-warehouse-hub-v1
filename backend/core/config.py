@@ -35,9 +35,17 @@ class Settings(BaseSettings):
     POSTGRES_DB: str = "boulty_db"
 
     # ── Database Pool ───────────────────────────────────────────
+    # TUNING GUIDE:
+    # - pool_size: Number of permanent connections (recommend: CPU cores * 2-4)
+    # - max_overflow: Additional connections allowed under load
+    # - For production: pool_size=20, max_overflow=40 (adjust to DB max_connections)
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
     DB_ECHO: bool = False
+
+    # Connection timeout settings
+    DB_POOL_TIMEOUT: int = 30  # seconds to wait for connection from pool
+    DB_POOL_RECYCLE: int = 3600  # seconds before recycling connections (1 hour)
 
     # ── pgAdmin ─────────────────────────────────────────────────
     PGADMIN_DEFAULT_EMAIL: str = "admin@boulty.local"

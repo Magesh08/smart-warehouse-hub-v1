@@ -2,7 +2,7 @@
 Inventory router for Smart Warehouse: CRUD operations and stats.
 """
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
@@ -26,10 +26,15 @@ async def list_inventory(
     search: Optional[str] = None,
     category: Optional[str] = None,
     status: Optional[str] = None,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
     current_user: UserModel = Depends(get_current_active_user),
 ):
-    """List all inventory items, optionally filtered by search, category, or status."""
+    """List all inventory items, optionally filtered by search, category, or status.
+
+    Supports pagination with limit/offset for better performance on large datasets.
+    """
     query = select(InventoryItemModel)
     if search:
         query = query.where(
@@ -42,10 +47,32 @@ async def list_inventory(
     if status:
         query = query.where(InventoryItemModel.status == status)
 
-    query = query.order_by(InventoryItemModel.sku)
+    query = query.order_by(InventoryItemModel.sku).limit(limit).offset(offset)
     result = await db.execute(query)
     items = result.scalars().all()
     return items
+
+
+@router.get("/skus", response_model=List[dict])
+async def list_inventory_skus(
+    db: AsyncSession = Depends(get_db),
+    current_user: UserModel = Depends(get_current_active_user),
+):
+    """Lightweight endpoint returning only SKU, name, and quantity for dropdowns.
+
+    Optimized for order creation form - minimal data transfer.
+    """
+    query = select(
+        InventoryItemModel.sku,
+        InventoryItemModel.name,
+        InventoryItemModel.quantity,
+        InventoryItemModel.category,
+    ).where(InventoryItemModel.quantity > 0).order_by(InventoryItemModel.sku)
+    result = await db.execute(query)
+    return [
+        {"sku": row.sku, "name": row.name, "quantity": row.quantity, "category": row.category}
+        for row in result.all()
+    ]
 
 
 @router.get("/stats")

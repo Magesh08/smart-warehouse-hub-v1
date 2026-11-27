@@ -1,22 +1,22 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Bot, Clock, CheckCircle2, Loader2, Plus, Play, Check, X, AlertTriangle } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { useOrders, useCreateOrder, useUpdateOrder, useUpdateOrderStatus, useDeleteOrder } from '../hooks/use-orders';
-import { useInventoryItems } from '../hooks/use-inventory';
-import { FormDialog } from '../components/common/FormDialog';
-import { StatusBadge } from '../components/common/StatusBadge';
-import { ErrorState } from '../components/common/ErrorState';
-import { LoadingState } from '../components/common/LoadingState';
+import { Bot, Clock, CheckCircle2, Loader2, Plus, Play, X, AlertTriangle, Package, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useOrders, useCreateOrder, useUpdateOrder, useUpdateOrderStatus, useDeleteOrder } from '@/hooks/use-orders';
+import { useInventorySkus } from '@/hooks/use-inventory';
+import { FormDialog } from '@/components/common/FormDialog';
+import { StatusBadge } from '@/components/common/StatusBadge';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadingState } from '@/components/common/LoadingState';
 
 const statusConfig: Record<string, { icon: any; color: string; bg: string }> = {
-  pending: { icon: Clock, color: 'text-sky-400', bg: 'bg-sky-500/10 border-sky-500/20' },
-  picking: { icon: Loader2, color: 'text-violet-400', bg: 'bg-violet-500/15 border-violet-500/30' },
-  completed: { icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10 border-emerald-500/20' },
-  cancelled: { icon: X, color: 'text-rose-400', bg: 'bg-rose-500/10 border-rose-500/20' },
+  pending: { icon: Clock, color: 'text-[hsl(var(--info))]', bg: 'bg-[hsl(var(--info-soft))] border-[hsl(var(--info))/0.3]' },
+  picking: { icon: Loader2, color: 'text-[hsl(var(--brand))]', bg: 'bg-[hsl(var(--brand-soft))] border-[hsl(var(--brand))/0.3]' },
+  completed: { icon: CheckCircle2, color: 'text-[hsl(var(--success))]', bg: 'bg-[hsl(var(--success-soft))] border-[hsl(var(--success))/0.3]' },
+  cancelled: { icon: X, color: 'text-[hsl(var(--danger))]', bg: 'bg-[hsl(var(--danger-soft))] border-[hsl(var(--danger))/0.3]' },
 };
 
 // Seed robot options matching mockup list
@@ -24,7 +24,7 @@ const ROBOT_OPTIONS = ['AGV-01', 'AGV-02', 'AGV-03', 'AMR-01', 'AMR-02'];
 
 export default function Orders() {
   const { data: orders = [], isLoading, isError, error, refetch } = useOrders();
-  const { data: inventoryItems = [] } = useInventoryItems();
+  const { data: inventorySkus = [] } = useInventorySkus();
 
   // Mutations
   const createMutation = useCreateOrder();
@@ -62,7 +62,7 @@ export default function Orders() {
 
   const handleAddItemToOrder = () => {
     if (!selectedSku) return;
-    const invItem = inventoryItems.find((i) => i.sku === selectedSku);
+    const invItem = inventorySkus.find((i) => i.sku === selectedSku);
     if (!invItem) return;
 
     // Check if item is already added
@@ -74,7 +74,7 @@ export default function Orders() {
     } else {
       setOrderItems([...orderItems, { sku: selectedSku, name: invItem.name, quantity: Number(selectedQty) }]);
     }
-    
+
     setSelectedSku('');
     setSelectedQty(1);
   };
@@ -123,7 +123,7 @@ export default function Orders() {
           progress: 10, // Start picking at 10%
         },
       });
-      
+
       await statusMutation.mutateAsync({
         id: selectedOrder.id,
         status: 'picking',
@@ -145,7 +145,7 @@ export default function Orders() {
           progress: nextProgress,
         },
       });
-      
+
       if (nextProgress === 100) {
         await statusMutation.mutateAsync({
           id: order.id,
@@ -188,16 +188,16 @@ export default function Orders() {
   }
 
   return (
-    <div className="space-y-6 max-w-5xl">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 container-page max-w-5xl">
+      <div className="section-header">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Warehouse Orders</h1>
-          <p className="text-sm text-slate-400">{orders.length} registered orders active today</p>
+          <h1 className="page-title">Warehouse Orders</h1>
+          <p className="page-subtitle">{orders.length} registered orders active today</p>
         </div>
         <Button
           onClick={handleOpenCreate}
           size="sm"
-          className="gap-2 bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white shadow-[0_0_15px_rgba(6,182,212,0.2)]"
+          className="gap-2 btn-primary"
         >
           <Plus className="w-4 h-4" /> Create Order
         </Button>
@@ -208,14 +208,14 @@ export default function Orders() {
           orders.map((order, i) => {
             const cfg = statusConfig[order.status] || statusConfig.pending;
             const Icon = cfg.icon;
-            
+
             return (
               <motion.div
                 key={order.id}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: i * 0.05 }}
-                className="relative p-5 rounded-2xl border border-white/10 bg-black/40 backdrop-blur-md shadow-2xl transition-all duration-300 hover:border-white/20"
+                className="surface p-5 rounded-xl transition-all duration-300 hover:shadow-lg"
               >
                 {/* Header Info */}
                 <div className="flex items-center justify-between mb-4">
@@ -224,8 +224,8 @@ export default function Orders() {
                       <Icon className={`w-4 h-4 ${cfg.color} ${order.status === 'picking' ? 'animate-spin' : ''}`} />
                     </div>
                     <div>
-                      <p className="font-mono font-bold text-white text-sm tracking-wide">{order.orderId}</p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="font-display font-bold text-[hsl(var(--fg))] text-sm tracking-wide">{order.orderId}</p>
+                      <p className="text-[10px] text-[hsl(var(--fg-muted))]">
                         {order.createdAt ? new Date(order.createdAt).toLocaleString() : 'Just now'}
                       </p>
                     </div>
@@ -235,29 +235,29 @@ export default function Orders() {
                     {order.status !== 'completed' && order.status !== 'cancelled' && (
                       <Button
                         onClick={() => handleCancelOrder(order.id)}
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        className="h-7 px-2 border-red-500/20 hover:bg-red-950/20 text-red-400 hover:text-red-300 text-xs"
+                        className="h-7 px-2 text-[hsl(var(--danger))] hover:bg-[hsl(var(--danger-soft))] text-xs"
                       >
-                        Cancel
+                        <Trash2 className="w-3.5 h-3.5 mr-1" /> Cancel
                       </Button>
                     )}
                   </div>
                 </div>
 
                 {/* Items in Order */}
-                <div className="text-xs text-slate-300 mb-4 bg-white/5 border border-white/5 rounded-xl p-3">
-                  <span className="text-slate-500 font-semibold uppercase tracking-wider block mb-1">Products</span>
+                <div className="text-xs text-[hsl(var(--fg-muted))] mb-4 bg-[hsl(var(--surface))] border border-[hsl(var(--card-border))] rounded-xl p-3">
+                  <span className="text-[hsl(var(--fg-muted))] font-semibold uppercase tracking-wider block mb-1">Products</span>
                   <div className="space-y-1">
                     {order.items?.map((item: any, idx: number) => (
                       <div key={idx} className="flex justify-between font-mono">
-                        <span>{item.name} <span className="text-slate-500">(SKU: {item.sku})</span></span>
-                        <span className="font-bold text-cyan-400">x{item.quantity}</span>
+                        <span>{item.name} <span className="text-[hsl(var(--fg-muted))]">(SKU: {item.sku})</span></span>
+                        <span className="font-bold text-[hsl(var(--brand))] tabular-nums">x{item.quantity}</span>
                       </div>
                     ))}
                   </div>
                   {order.notes && (
-                    <div className="mt-2 pt-2 border-t border-white/5 text-slate-400 italic">
+                    <div className="mt-2 pt-2 border-t border-[hsl(var(--card-border))] text-[hsl(var(--fg-muted))] italic">
                       Notes: {order.notes}
                     </div>
                   )}
@@ -268,13 +268,13 @@ export default function Orders() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
                     {/* Progress slider bar */}
                     <div className="flex-1">
-                      <div className="flex justify-between text-[10px] text-slate-400 mb-1 font-mono">
+                      <div className="flex justify-between text-[10px] text-[hsl(var(--fg-muted))] mb-1 font-mono">
                         <span>Picking Progress</span>
                         <span>{order.progress}%</span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-white/5 overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-[hsl(var(--surface))] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-indigo-500 transition-all duration-500 shadow-[0_0_8px_rgba(6,182,212,0.4)]"
+                          className="h-full rounded-full bg-gradient-to-r from-[hsl(var(--brand))] to-[hsl(var(--brand-strong))] transition-all duration-500"
                           style={{ width: `${order.progress}%` }}
                         />
                       </div>
@@ -284,15 +284,15 @@ export default function Orders() {
                     <div className="flex items-center gap-2 self-end sm:self-center">
                       {order.assignedRobot ? (
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono bg-violet-500/10 border border-violet-500/20 text-violet-400 px-3 py-1 rounded-xl flex items-center gap-1.5">
-                            <Bot className="w-3.5 h-3.5 text-violet-400" /> {order.assignedRobot}
+                          <span className="text-xs font-mono bg-[hsl(var(--brand-soft))] border border-[hsl(var(--brand))/0.3] text-[hsl(var(--brand))] px-3 py-1 rounded-xl flex items-center gap-1.5">
+                            <Bot className="w-3.5 h-3.5 text-[hsl(var(--brand))]" /> {order.assignedRobot}
                           </span>
-                          
+
                           {/* Progress simulation button */}
                           <Button
                             onClick={() => handleAdvanceProgress(order)}
                             size="sm"
-                            className="h-8 gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold text-xs rounded-xl"
+                            className="h-8 gap-1.5 btn-primary text-xs"
                           >
                             <Play className="w-3 h-3" /> Advance Progress
                           </Button>
@@ -301,8 +301,8 @@ export default function Orders() {
                         <Button
                           onClick={() => handleOpenAssignRobot(order)}
                           size="sm"
-                          variant="outline"
-                          className="h-8 gap-1.5 border-white/10 hover:border-cyan-500/50 hover:bg-cyan-950/20 text-slate-300 hover:text-cyan-400 text-xs rounded-xl"
+                          variant="secondary"
+                          className="h-8 gap-1.5 text-xs"
                         >
                           <Bot className="w-3.5 h-3.5" /> Assign AGV/AMR
                         </Button>
@@ -314,8 +314,10 @@ export default function Orders() {
             );
           })
         ) : (
-          <div className="text-center p-12 bg-white/5 rounded-2xl border border-white/10 text-slate-500">
-            No active orders. Create an order to trigger robot fleets.
+          <div className="text-center p-12 surface rounded-2xl text-[hsl(var(--fg-muted))]">
+            <Package className="w-12 h-12 text-[hsl(var(--fg-subtle))] mx-auto mb-3 opacity-50" />
+            <p className="font-medium text-[hsl(var(--fg))]">No active orders</p>
+            <p className="text-sm mt-1">Create an order to trigger robot fleets.</p>
           </div>
         )}
       </div>
@@ -329,28 +331,28 @@ export default function Orders() {
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           <div className="space-y-1">
-            <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Order ID</Label>
+            <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Order ID</Label>
             <Input
               value={formOrderId}
               onChange={(e) => setFormOrderId(e.target.value.toUpperCase())}
               placeholder="ORD-1000"
               required
-              className="bg-black/40 border-white/10 text-white rounded-xl font-mono font-bold"
+              className="input-base font-mono font-bold"
             />
           </div>
 
           {/* Selector to add items */}
-          <div className="p-3 border border-white/5 bg-white/5 rounded-xl space-y-3">
-            <span className="text-xs text-slate-400 font-semibold uppercase tracking-wider block">Add Product Line</span>
-            
+          <div className="p-3 border border-[hsl(var(--card-border))] bg-[hsl(var(--surface))] rounded-xl space-y-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))] block">Add Product Line</span>
+
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2">
                 <Select value={selectedSku} onValueChange={setSelectedSku}>
-                  <SelectTrigger className="bg-black/50 border-white/10 rounded-xl text-xs text-slate-200">
+                  <SelectTrigger className="input-base text-xs">
                     <SelectValue placeholder="Choose inventory item..." />
                   </SelectTrigger>
-                  <SelectContent className="bg-black/90 border-white/10 text-slate-100 max-h-[200px]">
-                    {inventoryItems.map((item) => (
+                  <SelectContent className="bg-[hsl(var(--bg-elevated))] border-[hsl(var(--card-border))] text-[hsl(var(--fg))] max-h-[200px]">
+                    {inventorySkus.map((item) => (
                       <SelectItem key={item.sku} value={item.sku} className="text-xs">
                         {item.name} ({item.sku}) — Stock: {item.quantity}
                       </SelectItem>
@@ -358,7 +360,7 @@ export default function Orders() {
                   </SelectContent>
                 </Select>
               </div>
-              
+
               <div>
                 <Input
                   type="number"
@@ -366,7 +368,7 @@ export default function Orders() {
                   onChange={(e) => setSelectedQty(Number(e.target.value))}
                   min={1}
                   placeholder="Qty"
-                  className="bg-black/50 border-white/10 rounded-xl font-mono text-xs text-white"
+                  className="input-base font-mono text-xs tabular-nums"
                 />
               </div>
             </div>
@@ -375,8 +377,8 @@ export default function Orders() {
               type="button"
               onClick={handleAddItemToOrder}
               disabled={!selectedSku}
-              variant="outline"
-              className="w-full h-8 text-xs border-cyan-500/20 hover:bg-cyan-950/20 text-cyan-400 hover:text-cyan-300 rounded-xl"
+              variant="secondary"
+              className="w-full h-8 text-xs"
             >
               Add Line Item
             </Button>
@@ -385,17 +387,17 @@ export default function Orders() {
           {/* Current added items list */}
           {orderItems.length > 0 && (
             <div className="space-y-1.5">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider block">Lines to Dispatch</Label>
-              <div className="border border-white/10 rounded-xl p-2.5 max-h-[140px] overflow-y-auto space-y-1.5 bg-black/30">
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))] block">Lines to Dispatch</Label>
+              <div className="border border-[hsl(var(--card-border))] rounded-xl p-2.5 max-h-[140px] overflow-y-auto space-y-1.5 bg-[hsl(var(--surface))]">
                 {orderItems.map((item, idx) => (
-                  <div key={idx} className="flex justify-between items-center bg-white/5 rounded-lg px-2.5 py-1.5 text-xs">
-                    <span className="text-slate-200 font-mono font-medium">
-                      {item.name} <span className="text-slate-500">x{item.quantity}</span>
+                  <div key={idx} className="flex justify-between items-center bg-[hsl(var(--bg-elevated))] rounded-lg px-2.5 py-1.5 text-xs">
+                    <span className="text-[hsl(var(--fg))] font-mono font-medium">
+                      {item.name} <span className="text-[hsl(var(--fg-muted))]">x{item.quantity}</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveItemFromOrder(idx)}
-                      className="text-red-400 hover:text-red-300 hover:bg-red-500/10 p-1 rounded transition-colors"
+                      className="text-[hsl(var(--danger))] hover:bg-[hsl(var(--danger-soft))] p-1 rounded transition-colors"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -406,19 +408,19 @@ export default function Orders() {
           )}
 
           <div className="space-y-1">
-            <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Order Notes / Instructions</Label>
+            <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Order Notes / Instructions</Label>
             <Input
               value={formNotes}
               onChange={(e) => setFormNotes(e.target.value)}
               placeholder="e.g. Express loading dock dispatch"
-              className="bg-black/40 border-white/10 text-white rounded-xl"
+              className="input-base"
             />
           </div>
 
           <Button
             type="submit"
             disabled={orderItems.length === 0 || createMutation.isPending}
-            className="w-full bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-semibold mt-4 rounded-xl py-2.5"
+            className="w-full btn-primary mt-2 py-2.5"
           >
             {createMutation.isPending ? 'Submitting Dispatch...' : 'Dispatch Order'}
           </Button>
@@ -434,12 +436,12 @@ export default function Orders() {
       >
         <form onSubmit={handleAssignRobotSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Select AGV/AMR Robot</Label>
+            <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Select AGV/AMR Robot</Label>
             <Select value={selectedRobot} onValueChange={setSelectedRobot}>
-              <SelectTrigger className="bg-black/40 border-white/10 rounded-xl text-slate-200">
+              <SelectTrigger className="input-base">
                 <SelectValue placeholder="Choose AGV..." />
               </SelectTrigger>
-              <SelectContent className="bg-black/90 border-white/10 text-slate-100">
+              <SelectContent className="bg-[hsl(var(--bg-elevated))] border-[hsl(var(--card-border))] text-[hsl(var(--fg))]">
                 {ROBOT_OPTIONS.map((bot) => (
                   <SelectItem key={bot} value={bot}>
                     {bot} (Operational — Battery OK)
@@ -449,7 +451,7 @@ export default function Orders() {
             </Select>
           </div>
 
-          <div className="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-300 rounded-xl flex gap-2.5 text-xs">
+          <div className="p-3 bg-[hsl(var(--warning-soft))] border border-[hsl(var(--warning))/0.3] text-[hsl(var(--warning))] rounded-xl flex gap-2.5 text-xs">
             <AlertTriangle className="w-5 h-5 shrink-0" />
             <p>
               Dispatching AGV starts the autonomous picking sequence. Status updates will be sent in real-time.
@@ -459,7 +461,7 @@ export default function Orders() {
           <Button
             type="submit"
             disabled={updateMutation.isPending}
-            className="w-full bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-semibold mt-4 rounded-xl py-2.5"
+            className="w-full btn-primary mt-2 py-2.5"
           >
             {updateMutation.isPending ? 'Allocating Fleet...' : 'Dispatch AGV'}
           </Button>

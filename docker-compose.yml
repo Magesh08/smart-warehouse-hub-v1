@@ -1,0 +1,164 @@
+version: '3.8'
+
+# boulty-v1 Smart Warehouse Hub - Docker Compose
+# Run with: docker-compose up -d --build
+
+services:
+  # ═══════════════════════════════════════════
+  # PostgreSQL Database
+  # ═══════════════════════════════════════════
+  postgres:
+    image: postgres:15-alpine
+    container_name: boulty-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-boulty}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-boulty_db}
+    ports:
+      - "${POSTGRES_PORT:-5435}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-boulty} -d ${POSTGRES_DB:-boulty_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - boulty-network
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════
+  # FastAPI Backend
+  # ═══════════════════════════════════════════
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: boulty-backend
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-boulty}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+      - POSTGRES_DB=${POSTGRES_DB:-boulty_db}
+      - FASTAPI_HOST=0.0.0.0
+      - FASTAPI_PORT=8000
+      - DEBUG=${DEBUG:-false}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MQTT_BROKER_HOST=${MQTT_BROKER_HOST:-broker.hivemq.com}
+      - MQTT_BROKER_PORT=${MQTT_BROKER_PORT:-1883}
+      - SECRET_KEY=${SECRET_KEY:-supersecretkeywhichmustchangeinproduction1234567890}
+      - ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=1440
+      - DB_POOL_SIZE=10
+      - DB_MAX_OVERFLOW=20
+      - DB_POOL_TIMEOUT=30
+      - DB_POOL_RECYCLE=3600
+    ports:
+      - "${FASTAPI_PORT:-8000}:8000"
+    volumes:
+      - ./backend:/app/backend  # For development hot-reload
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - boulty-network
+    restart: unless-stopped
+    command: >
+      sh -c "
+        alembic upgrade head &&
+        uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+      "
+
+  # ═══════════════════════════════════════════
+  # Frontend Build (for nginx to serve)
+  # ═══════════════════════════════════════════
+  frontend-build:
+    build:
+      context: ./frontend/smart-warehouse-hub
+      dockerfile: Dockerfile
+      target: builder
+    container_name: boulty-frontend-build
+    volumes:
+      - frontend_dist:/app/dist
+    networks:
+      - boulty-network
+
+  # ═══════════════════════════════════════════
+  # Nginx Reverse Proxy
+  # ═══════════════════════════════════════════
+  nginx:
+    image: nginx:alpine
+    container_name: boulty-nginx
+    ports:
+      - "${NGINX_PORT:-8080}:8080"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - frontend_dist:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+      - frontend-build
+    networks:
+      - boulty-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/nginx-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ═══════════════════════════════════════════
+  # Optional: pgAdmin for database management
+  # ═══════════════════════════════════════════
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: boulty-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@boulty.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-changeme}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - boulty-network
+    profiles:
+      - tools  # Run with: docker-compose --profile tools up -d
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════
+  # Optional: Redis for caching/sessions (future use)
+  # ═══════════════════════════════════════════
+  redis:
+    image: redis:7-alpine
+    container_name: boulty-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - boulty-network
+    profiles:
+      - tools
+    restart: unless-stopped
+
+# ═══════════════════════════════════════════
+# Networks & Volumes
+# ═══════════════════════════════════════════
+networks:
+  boulty-network:
+    driver: bridge
+    name: boulty-network
+
+volumes:
+  postgres_data:
+    name: boulty-postgres-data
+  pgadmin_data:
+    name: boulty-pgadmin-data
+  redis_data:
+    name: boulty-redis-data
+  frontend_dist:
+    name: boulty-frontend-dist

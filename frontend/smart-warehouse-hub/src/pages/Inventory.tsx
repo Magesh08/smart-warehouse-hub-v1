@@ -1,24 +1,34 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Plus, Upload, QrCode, Trash2, Edit } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Textarea } from '../components/ui/textarea';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   useInventoryItems,
   useCreateInventoryItem,
   useUpdateInventoryItem,
   useDeleteInventoryItem,
-} from '../hooks/use-inventory';
-import { DataTable, Column } from '../components/common/DataTable';
-import { StatusBadge } from '../components/common/StatusBadge';
-import { FormDialog } from '../components/common/FormDialog';
-import { ErrorState } from '../components/common/ErrorState';
+} from '@/hooks/use-inventory';
+import { DataTable, Column } from '@/components/common/DataTable';
+import { StatusBadge } from '@/components/common/StatusBadge';
+import { FormDialog } from '@/components/common/FormDialog';
+import { ErrorState } from '@/components/common/ErrorState';
 
 export default function Inventory() {
   const [search, setSearch] = useState('');
-  const { data: items = [], isLoading, isError, error, refetch } = useInventoryItems({ search });
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  // Debounce search to avoid excessive API calls
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const { data: items = [], isLoading, isError, error, refetch } = useInventoryItems({ search: debouncedSearch });
 
   // Dialog State
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -139,15 +149,15 @@ export default function Inventory() {
       header: 'SKU',
       accessor: 'sku',
       sortable: true,
-      className: 'font-mono text-cyan-400 text-xs font-semibold',
+      className: 'font-mono text-[hsl(var(--brand))] text-xs font-semibold',
     },
     {
       header: 'Product Name',
       accessor: (row) => (
         <div>
-          <div className="font-semibold text-slate-100">{row.name}</div>
+          <div className="font-semibold text-[hsl(var(--fg))]">{row.name}</div>
           {row.description && (
-            <div className="text-xs text-slate-500 line-clamp-1">{row.description}</div>
+            <div className="text-xs text-[hsl(var(--fg-muted))] line-clamp-1">{row.description}</div>
           )}
         </div>
       ),
@@ -156,7 +166,7 @@ export default function Inventory() {
     {
       header: 'Location',
       accessor: (row) => (
-        <span className="font-mono text-xs bg-white/5 border border-white/10 px-2 py-0.5 rounded text-slate-300">
+        <span className="font-mono text-xs bg-[hsl(var(--surface))] border border-[hsl(var(--card-border))] px-2 py-0.5 rounded text-[hsl(var(--fg-muted))]">
           Rack {row.rack} / Slot {row.slot}
         </span>
       ),
@@ -165,13 +175,13 @@ export default function Inventory() {
       header: 'Qty',
       accessor: 'quantity',
       sortable: true,
-      className: 'font-mono text-center font-bold',
+      className: 'font-mono text-center font-bold text-[hsl(var(--fg))] tabular-nums',
     },
     {
       header: 'Category',
       accessor: 'category',
       sortable: true,
-      className: 'text-xs text-slate-400',
+      className: 'text-xs text-[hsl(var(--fg-muted))]',
     },
     {
       header: 'Status',
@@ -180,18 +190,20 @@ export default function Inventory() {
     {
       header: 'Actions',
       accessor: (row) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <Button
             onClick={() => handleOpenEdit(row)}
-            variant="outline"
-            className="border-white/10 hover:border-cyan-500/50 hover:bg-cyan-950/20 text-slate-300 hover:text-cyan-400 p-2 h-8 w-8"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-[hsl(var(--fg-muted))] hover:text-[hsl(var(--brand))] hover:bg-[hsl(var(--brand-soft))]"
           >
             <Edit className="w-3.5 h-3.5" />
           </Button>
           <Button
             onClick={() => handleDelete(row.id)}
-            variant="outline"
-            className="border-white/10 hover:border-red-500/50 hover:bg-red-950/20 text-slate-300 hover:text-red-400 p-2 h-8 w-8"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-[hsl(var(--fg-muted))] hover:text-[hsl(var(--danger))] hover:bg-[hsl(var(--danger-soft))]"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </Button>
@@ -213,23 +225,23 @@ export default function Inventory() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 container-page">
+      <div className="section-header flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Inventory Management</h1>
-          <p className="text-sm text-slate-400">{items.length} unique SKUs tracked in real-time</p>
+          <h1 className="page-title">Inventory Management</h1>
+          <p className="page-subtitle">{items.length} unique SKUs tracked in real-time</p>
         </div>
         <div className="flex gap-2 self-start sm:self-center">
-          <Button variant="outline" size="sm" className="gap-2 border-white/10 hover:bg-white/5 text-slate-300">
+          <Button variant="secondary" size="sm" className="gap-2">
             <QrCode className="w-4 h-4" /> Scan QR
           </Button>
-          <Button variant="outline" size="sm" className="gap-2 border-white/10 hover:bg-white/5 text-slate-300">
+          <Button variant="secondary" size="sm" className="gap-2">
             <Upload className="w-4 h-4" /> Import CSV
           </Button>
           <Button
             onClick={handleOpenCreate}
             size="sm"
-            className="gap-2 bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white shadow-[0_0_15px_rgba(6,182,212,0.2)]"
+            className="gap-2 btn-primary"
           >
             <Plus className="w-4 h-4" /> Add Product
           </Button>
@@ -261,105 +273,105 @@ export default function Inventory() {
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">SKU</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">SKU</Label>
               <Input
                 value={formSku}
                 onChange={(e) => setFormSku(e.target.value.toUpperCase())}
                 placeholder="WDG-099"
                 required
-                className="bg-black/40 border-white/10 text-white rounded-xl"
+                className="input-base font-mono"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Category</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Category</Label>
               <Input
                 value={formCategory}
                 onChange={(e) => setFormCategory(e.target.value)}
                 placeholder="Electronics"
                 required
-                className="bg-black/40 border-white/10 text-white rounded-xl"
+                className="input-base"
               />
             </div>
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Product Name</Label>
+            <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Product Name</Label>
             <Input
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
               placeholder="Widget Pro X2"
               required
-              className="bg-black/40 border-white/10 text-white rounded-xl"
+              className="input-base"
             />
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Description</Label>
+            <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Description</Label>
             <Textarea
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
               placeholder="Enter product details..."
-              className="bg-black/40 border-white/10 text-white rounded-xl min-h-[60px]"
+              className="input-base min-h-[80px] resize-y"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Rack Location</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Rack Location</Label>
               <Input
                 value={formRack}
                 onChange={(e) => setFormRack(e.target.value.toUpperCase())}
                 placeholder="A"
                 required
                 maxLength={2}
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Slot Location</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Slot Location</Label>
               <Input
                 value={formSlot}
                 onChange={(e) => setFormSlot(e.target.value.toUpperCase())}
                 placeholder="A3"
                 required
                 maxLength={4}
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Qty</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Qty</Label>
               <Input
                 type="number"
                 value={formQuantity}
                 onChange={(e) => setFormQuantity(Number(e.target.value))}
                 min={0}
                 required
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono tabular-nums"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Min Stock</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Min Stock</Label>
               <Input
                 type="number"
                 value={formMinStock}
                 onChange={(e) => setFormMinStock(Number(e.target.value))}
                 min={0}
                 required
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono tabular-nums"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Value ($)</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Value ($)</Label>
               <Input
                 type="number"
                 step="0.01"
                 value={formValue}
                 onChange={(e) => setFormValue(Number(e.target.value))}
                 min={0}
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono tabular-nums"
               />
             </div>
           </div>
@@ -367,7 +379,7 @@ export default function Inventory() {
           <Button
             type="submit"
             disabled={createMutation.isPending}
-            className="w-full bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-semibold mt-4 rounded-xl py-2.5"
+            className="w-full btn-primary mt-2 py-2.5"
           >
             {createMutation.isPending ? 'Registering Item...' : 'Create Item'}
           </Button>
@@ -384,99 +396,99 @@ export default function Inventory() {
         <form onSubmit={handleEditSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">SKU</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">SKU</Label>
               <Input
                 value={formSku}
                 onChange={(e) => setFormSku(e.target.value.toUpperCase())}
                 required
-                className="bg-black/40 border-white/10 text-white rounded-xl"
+                className="input-base font-mono"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Category</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Category</Label>
               <Input
                 value={formCategory}
                 onChange={(e) => setFormCategory(e.target.value)}
                 required
-                className="bg-black/40 border-white/10 text-white rounded-xl"
+                className="input-base"
               />
             </div>
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Product Name</Label>
+            <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Product Name</Label>
             <Input
               value={formName}
               onChange={(e) => setFormName(e.target.value)}
               required
-              className="bg-black/40 border-white/10 text-white rounded-xl"
+              className="input-base"
             />
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Description</Label>
+            <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Description</Label>
             <Textarea
               value={formDescription}
               onChange={(e) => setFormDescription(e.target.value)}
-              className="bg-black/40 border-white/10 text-white rounded-xl min-h-[60px]"
+              className="input-base min-h-[80px] resize-y"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Rack Location</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Rack Location</Label>
               <Input
                 value={formRack}
                 onChange={(e) => setFormRack(e.target.value.toUpperCase())}
                 required
                 maxLength={2}
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Slot Location</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Slot Location</Label>
               <Input
                 value={formSlot}
                 onChange={(e) => setFormSlot(e.target.value.toUpperCase())}
                 required
                 maxLength={4}
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Qty</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Qty</Label>
               <Input
                 type="number"
                 value={formQuantity}
                 onChange={(e) => setFormQuantity(Number(e.target.value))}
                 min={0}
                 required
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono tabular-nums"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Min Stock</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Min Stock</Label>
               <Input
                 type="number"
                 value={formMinStock}
                 onChange={(e) => setFormMinStock(Number(e.target.value))}
                 min={0}
                 required
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono tabular-nums"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-300 font-semibold uppercase tracking-wider">Value ($)</Label>
+              <Label className="text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-muted))]">Value ($)</Label>
               <Input
                 type="number"
                 step="0.01"
                 value={formValue}
                 onChange={(e) => setFormValue(Number(e.target.value))}
                 min={0}
-                className="bg-black/40 border-white/10 text-white rounded-xl font-mono"
+                className="input-base font-mono tabular-nums"
               />
             </div>
           </div>
@@ -484,7 +496,7 @@ export default function Inventory() {
           <Button
             type="submit"
             disabled={updateMutation.isPending}
-            className="w-full bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-semibold mt-4 rounded-xl py-2.5"
+            className="w-full btn-primary mt-2 py-2.5"
           >
             {updateMutation.isPending ? 'Syncing stock...' : 'Save Changes'}
           </Button>

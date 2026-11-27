@@ -3,6 +3,8 @@ dashboard_ws.py — WebSocket endpoint for real-time dashboard updates.
 
 Pushes backend health + Nginx networking stats every 5 seconds to all
 connected browser clients, eliminating the need for HTTP polling.
+
+Optimized: Uses direct database access instead of HTTP polling for stats.
 """
 import asyncio
 import json
@@ -11,9 +13,17 @@ import time
 from typing import Set, Optional
 
 import httpx
-from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from sqlalchemy import func
+
 from backend.core.config import settings
+from backend.db import get_db
+from backend.core.uptime import get_uptime_seconds, get_uptime_human
+from backend.models.warehouse_models import InventoryItemModel
+from backend.models.db_models import PubSubMessageModel
 
 router = APIRouter(tags=["dashboard-ws"])
 logger = logging.getLogger("dashboard_ws")
@@ -50,16 +60,16 @@ class WebSocketInfoResponse(BaseModel):
 async def dashboard_ws_info(request: Request):
     """
     Get WebSocket connection details and payload schemas.
-    
+
     If accessed via HTTP GET (e.g., via Curl, browser, or Swagger UI), this returns
     instructions on how to establish a WebSocket connection and the exact JSON schema
     of the real-time messages pushed by the server.
     """
     host = request.headers.get("host", f"localhost:{settings.FASTAPI_PORT}")
     proto = "wss" if request.url.is_secure else "ws"
-    
+
     websocket_url_current = f"{proto}://{host}/ws/dashboard"
-    
+
     return WebSocketInfoResponse(
         message="This is a WebSocket endpoint. Please connect using a WebSocket client (e.g. ws:// or wss://).",
         websocket_url_nginx=f"ws://localhost:{settings.NGINX_PORT}/ws/dashboard",
@@ -89,16 +99,28 @@ _push_task: asyncio.Task | None = None
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────
-async def _build_payload() -> dict:
-    """Collect all stats that were previously fetched by individual HTTP polls."""
-    health_data = {}
-    try:
-        async with httpx.AsyncClient() as client:
-            r = await client.get(f"http://127.0.0.1:{settings.FASTAPI_PORT}/api/health", timeout=3)
-            health_data = r.json()
-    except Exception as e:
-        health_data = {"status": "error", "error": str(e)}
+async def _build_payload(db: AsyncSession) -> dict:
+    """
+    Collect all stats using direct database access.
+    No more HTTP polling - direct DB queries for instant, consistent data.
+    """
+    # 1. Backend health (in-memory, no DB needed)
+    uptime = get_uptime_seconds()
+    health_data = {
+        "status": "ok",
+        "uptime_human": get_uptime_human(uptime),
+        "version": "1.0.0",
+    }
 
+    # 2. Item count - direct DB query
+    items_count = None
+    try:
+        result = await db.execute(select(func.count(InventoryItemModel.id)))
+        items_count = result.scalar_one()
+    except Exception as e:
+        logger.warning(f"Failed to get item count: {e}")
+
+    # 3. Nginx health check (still HTTP - external service)
     t_nginx = time.time()
     nginx_ok = False
     nginx_latency_ms = -1
@@ -110,23 +132,13 @@ async def _build_payload() -> dict:
     except Exception:
         pass
 
-    # Fetch item count
-    items_count = None
-    try:
-        async with httpx.AsyncClient() as client:
-            r3 = await client.get(f"http://127.0.0.1:{settings.FASTAPI_PORT}/api/demo/stats", timeout=3)
-            d = r3.json()
-            items_count = d.get("data", {}).get("items_count")
-    except Exception:
-        pass
-
     return {
         "type": "dashboard_update",
         "timestamp": time.time(),
         "backend": {
-            "status": health_data.get("status", "error"),
-            "uptime_human": health_data.get("uptime_human", "—"),
-            "version": health_data.get("version", "—"),
+            "status": health_data["status"],
+            "uptime_human": health_data["uptime_human"],
+            "version": health_data["version"],
             "items_count": items_count,
         },
         "networking": {
@@ -156,8 +168,11 @@ async def _push_loop():
     while True:
         if _clients:
             try:
-                payload = await _build_payload()
-                await _broadcast(payload)
+                # Get a fresh DB session for this iteration
+                async for db in get_db():
+                    payload = await _build_payload(db)
+                    await _broadcast(payload)
+                    break  # Only need one iteration of the async generator
             except Exception as e:
                 logger.warning(f"Push loop error: {e}")
         await asyncio.sleep(5)
@@ -177,8 +192,10 @@ async def dashboard_ws(websocket: WebSocket):
 
     # Send an immediate snapshot so the client doesn't wait 5s
     try:
-        payload = await _build_payload()
-        await websocket.send_text(json.dumps(payload))
+        async for db in get_db():
+            payload = await _build_payload(db)
+            await websocket.send_text(json.dumps(payload))
+            break
     except Exception:
         pass
 
