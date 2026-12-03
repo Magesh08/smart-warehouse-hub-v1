@@ -76,7 +76,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter basename={import.meta.env.PROD ? "/smartwarehouseapp" : "/"}>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <AuthProvider>
           {/* Initialize WebSockets globally */}
           <WebSocketInitializer />

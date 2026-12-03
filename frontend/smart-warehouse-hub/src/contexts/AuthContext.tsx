@@ -70,7 +70,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(null);
     setUser(null);
     queryClient.clear(); // Reset React Query caches
-    window.location.href = import.meta.env.PROD ? '/smartwarehouseapp/login' : '/login';
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+    window.location.href = `${base}/login`;
   };
 
   const isAdmin = user?.role === 'admin';

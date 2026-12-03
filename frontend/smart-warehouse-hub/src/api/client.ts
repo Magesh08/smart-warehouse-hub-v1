@@ -64,7 +64,8 @@ apiClient.interceptors.response.use(
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
       if (!window.location.pathname.includes('/login')) {
-        window.location.href = import.meta.env.PROD ? '/smartwarehouseapp/login' : '/login';
+        const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+        window.location.href = `${base}/login`;
       }
     }
 
