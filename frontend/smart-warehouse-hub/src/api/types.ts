@@ -168,3 +168,58 @@ export interface DashboardData {
   };
   recentActivity: RecentActivity[];
 }
+
+
+// ── Fault Alert Types ────────────────────────────────────────────
+
+export type FaultSourceType = 'robot' | 'camera' | 'sensor' | 'network' | 'system';
+export type FaultSeverity = 'critical' | 'high' | 'medium' | 'low';
+export type FaultStatus = 'open' | 'acknowledged' | 'resolved';
+
+export interface FaultAlert {
+  id: number;
+  alertCode: string;
+  sourceType: FaultSourceType;
+  sourceId: string;
+  title: string;
+  description?: string;
+  severity: FaultSeverity;
+  status: FaultStatus;
+  location?: string;
+  errorCode?: string;
+  resolvedBy?: string;
+  resolvedAt?: string;
+  extraData?: Record<string, any>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface FaultAlertCreate {
+  alertCode?: string;
+  sourceType: FaultSourceType;
+  sourceId: string;
+  title: string;
+  description?: string;
+  severity: FaultSeverity;
+  location?: string;
+  errorCode?: string;
+}
+
+export interface FaultAlertUpdate {
+  sourceType?: FaultSourceType;
+  sourceId?: string;
+  title?: string;
+  description?: string;
+  severity?: FaultSeverity;
+  location?: string;
+  errorCode?: string;
+}
+
+export interface FaultAlertStats {
+  totalAlerts: number;
+  openCount: number;
+  acknowledgedCount: number;
+  resolvedCount: number;
+  criticalOpenCount: number;
+  bySource: Record<string, number>;
+}

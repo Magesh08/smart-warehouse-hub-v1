@@ -1,4 +1,4 @@
-import { LayoutDashboard, Map, Package, ShoppingCart, Bot, BarChart3, Settings, SlidersHorizontal, Warehouse, Camera, HeartPulse, Thermometer, ClipboardList, Activity, Server, Wrench } from "lucide-react";
+import { LayoutDashboard, Map, Package, ShoppingCart, Bot, BarChart3, Settings, SlidersHorizontal, Warehouse, Camera, HeartPulse, Thermometer, ClipboardList, Activity, Server, Wrench, AlertTriangle } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -33,6 +33,7 @@ const navigationSections = [
       { title: "Control Panel", url: "/control", icon: SlidersHorizontal, badge: null },
       { title: "Camera & Vision", url: "/camera", icon: Camera, badge: "AI" },
       { title: "Robot Health", url: "/robot-health", icon: HeartPulse, badge: null },
+      { title: "Fault Alerts", url: "/fault-alerts", icon: AlertTriangle, badge: "Alerts" },
     ],
   },
   {

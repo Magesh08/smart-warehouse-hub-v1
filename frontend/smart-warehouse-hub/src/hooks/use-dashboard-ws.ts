@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { isDemoActive, subscribeModeChange } from '@/data/demoStore';
 
 interface ReconnectOptions {
   initialDelay: number;
@@ -50,7 +51,7 @@ export function useDashboardWebSocket(options?: Partial<ReconnectOptions>) {
     const wsUrl = `${wsBase}/ws/dashboard`;
 
     const connect = () => {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || isDemoActive()) return;
 
       console.log(`📡 Connecting to Dashboard Real-time Channel: ${wsUrl} (attempt ${retryCountRef.current + 1})`);
       const ws = new WebSocket(wsUrl);
@@ -118,7 +119,18 @@ export function useDashboardWebSocket(options?: Partial<ReconnectOptions>) {
 
     connect();
 
+    const unsub = subscribeModeChange(() => {
+      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+      retryCountRef.current = 0;
+      connect();
+    });
+
     return () => {
+      unsub();
       isMountedRef.current = false;
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);

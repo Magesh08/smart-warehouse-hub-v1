@@ -1,4 +1,5 @@
-import axios, { AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { activateDemoFallback, isBackendUnreachableError, isDemoActive } from '@/data/demoStore';
 
 // ============================================================================
 // API Client Configuration
@@ -58,12 +59,12 @@ apiClient.interceptors.response.use(
   (error: AxiosError) => {
     const latency = Date.now() - (error.config?.metadata?.startTime || Date.now());
 
-    // Auto logout on 401
-    if (error.response?.status === 401) {
+    // Auto logout on 401 (only when not in demo mode)
+    if (error.response?.status === 401 && !isDemoActive()) {
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
       if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/smartwarehouseapp/login';
+        window.location.href = import.meta.env.PROD ? '/smartwarehouseapp/login' : '/login';
       }
     }
 
@@ -92,12 +93,34 @@ apiClient.interceptors.response.use(
 
 /** Check if backend is reachable */
 export async function checkApiHealth(): Promise<{ healthy: boolean; latency: number }> {
+  if (isDemoActive()) {
+    return { healthy: true, latency: 12 };
+  }
   const start = Date.now();
   try {
     await apiClient.get('/health', { timeout: 5000 });
     return { healthy: true, latency: Date.now() - start };
   } catch {
     return { healthy: false, latency: Date.now() - start };
+  }
+}
+
+/** Run live API call; if Demo Mode is active or backend is unreachable (in 'auto' mode), seamlessly use demo fallback */
+export async function withDemoFallback<T>(
+  liveFn: () => Promise<T>,
+  demoFn: () => Promise<T>
+): Promise<T> {
+  if (isDemoActive()) {
+    return demoFn();
+  }
+  try {
+    return await liveFn();
+  } catch (err) {
+    if (isBackendUnreachableError(err)) {
+      activateDemoFallback();
+      return demoFn();
+    }
+    throw err;
   }
 }
 

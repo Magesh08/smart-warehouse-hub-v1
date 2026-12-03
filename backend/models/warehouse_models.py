@@ -199,3 +199,70 @@ class UserTokenModel(Base):
 
     # Relationship to User
     user: Mapped["UserModel"] = relationship(lazy="selectin")
+
+
+# ── Fault Alerts ──────────────────────────────────────────────────
+
+class FaultSourceType(str, PyEnum):
+    ROBOT = "robot"
+    CAMERA = "camera"
+    SENSOR = "sensor"
+    NETWORK = "network"
+    SYSTEM = "system"
+
+
+class FaultSeverity(str, PyEnum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class FaultStatus(str, PyEnum):
+    OPEN = "open"
+    ACKNOWLEDGED = "acknowledged"
+    RESOLVED = "resolved"
+
+
+class FaultAlertModel(Base):
+    """Stores fault alerts and issues from robots, cameras, sensors, network, or system."""
+    __tablename__ = "fault_alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    alert_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    source_type: Mapped[str] = mapped_column(String(30), nullable=False, default=FaultSourceType.ROBOT.value, index=True)
+    source_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False, default=FaultSeverity.MEDIUM.value, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default=FaultStatus.OPEN.value, index=True)
+    location: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    resolved_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    extra_data: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False, server_default="{}")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, server_default=func.now()
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "alertCode": self.alert_code,
+            "sourceType": self.source_type,
+            "sourceId": self.source_id,
+            "title": self.title,
+            "description": self.description,
+            "severity": self.severity,
+            "status": self.status,
+            "location": self.location,
+            "errorCode": self.error_code,
+            "resolvedBy": self.resolved_by,
+            "resolvedAt": self.resolved_at.isoformat() if self.resolved_at else None,
+            "extraData": self.extra_data or {},
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+            "updatedAt": self.updated_at.isoformat() if self.updated_at else None,
+        }

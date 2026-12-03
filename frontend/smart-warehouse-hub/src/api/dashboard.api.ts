@@ -1,7 +1,11 @@
-import apiClient from './client';
+import apiClient, { withDemoFallback } from './client';
 import { DashboardData } from './types';
+import { demoApi } from '@/data/demoStore';
 
 export const dashboardApi = {
-  getDashboardData: (): Promise<DashboardData> => 
-    apiClient.get('/dashboard'),
+  getDashboardData: (): Promise<DashboardData> =>
+    withDemoFallback(
+      () => apiClient.get('/dashboard'),
+      () => demoApi.dashboard.getDashboardData()
+    ),
 };

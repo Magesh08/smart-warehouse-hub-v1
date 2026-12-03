@@ -170,3 +170,63 @@ class TokenResponse(BaseModel):
 
     class Config:
         populate_by_name = True
+
+
+# ── Fault Alert Schemas ───────────────────────────────────────────
+
+class FaultAlertCreate(BaseModel):
+    alert_code: Optional[str] = Field(None, alias="alertCode", max_length=40)
+    source_type: str = Field(default="robot", alias="sourceType", pattern="^(robot|camera|sensor|network|system)$")
+    source_id: str = Field(..., alias="sourceId", min_length=1, max_length=80)
+    title: str = Field(..., min_length=2, max_length=255)
+    description: Optional[str] = None
+    severity: str = Field(default="medium", pattern="^(critical|high|medium|low)$")
+    location: Optional[str] = Field(None, max_length=100)
+    error_code: Optional[str] = Field(None, alias="errorCode", max_length=60)
+    extra_data: Optional[dict] = Field(default_factory=dict, alias="extraData")
+
+    class Config:
+        populate_by_name = True
+
+
+class FaultAlertUpdate(BaseModel):
+    source_type: Optional[str] = Field(None, alias="sourceType", pattern="^(robot|camera|sensor|network|system)$")
+    source_id: Optional[str] = Field(None, alias="sourceId", max_length=80)
+    title: Optional[str] = Field(None, min_length=2, max_length=255)
+    description: Optional[str] = None
+    severity: Optional[str] = Field(None, pattern="^(critical|high|medium|low)$")
+    location: Optional[str] = Field(None, max_length=100)
+    error_code: Optional[str] = Field(None, alias="errorCode", max_length=60)
+
+    class Config:
+        populate_by_name = True
+
+
+class FaultAlertStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(open|acknowledged|resolved)$")
+    resolved_by: Optional[str] = Field(None, alias="resolvedBy", max_length=100)
+
+    class Config:
+        populate_by_name = True
+
+
+class FaultAlertResponse(BaseModel):
+    id: int
+    alert_code: str = Field(..., alias="alertCode")
+    source_type: str = Field(..., alias="sourceType")
+    source_id: str = Field(..., alias="sourceId")
+    title: str
+    description: Optional[str] = None
+    severity: str
+    status: str
+    location: Optional[str] = None
+    error_code: Optional[str] = Field(None, alias="errorCode")
+    resolved_by: Optional[str] = Field(None, alias="resolvedBy")
+    resolved_at: Optional[datetime] = Field(None, alias="resolvedAt")
+    extra_data: dict = Field(default_factory=dict, alias="extraData")
+    created_at: Optional[datetime] = Field(None, alias="createdAt")
+    updated_at: Optional[datetime] = Field(None, alias="updatedAt")
+
+    class Config:
+        from_attributes = True
+        populate_by_name = True

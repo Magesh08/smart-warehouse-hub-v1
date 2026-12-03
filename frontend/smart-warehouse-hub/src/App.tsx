@@ -20,6 +20,7 @@ import CameraVision from "./pages/CameraVision";
 import RobotHealth from "./pages/RobotHealth";
 import Environment from "./pages/Environment";
 import ActivityTimeline from "./pages/ActivityTimeline";
+import FaultAlerts from "./pages/FaultAlerts";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
 import { ConnectionStatus } from "@/components/common/ConnectionStatus";
@@ -103,6 +104,7 @@ const App = () => (
                       <Route path="/robot-health" element={<RobotHealth />} />
                       <Route path="/environment" element={<Environment />} />
                       <Route path="/activity" element={<ActivityTimeline />} />
+                      <Route path="/fault-alerts" element={<FaultAlerts />} />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="*" element={<NotFound />} />
                     </Routes>

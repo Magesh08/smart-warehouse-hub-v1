@@ -30,6 +30,7 @@ from backend.routers.orders import router as orders_router
 from backend.routers.auth import router as auth_router, user_router
 from backend.routers.dashboard_api import router as dashboard_api_router
 from backend.routers.warehouse_ws import router as warehouse_ws_router
+from backend.routers.fault_alerts import router as fault_alerts_router
 from backend.core.event_publisher import publisher_lifespan
 
 logging.basicConfig(
@@ -126,6 +127,7 @@ app.include_router(inventory_router)
 app.include_router(orders_router)
 app.include_router(dashboard_api_router)
 app.include_router(warehouse_ws_router)
+app.include_router(fault_alerts_router)
 
 
 # ── Root health endpoint ──

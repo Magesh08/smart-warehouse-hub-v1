@@ -1,5 +1,6 @@
-import apiClient from './client';
+import apiClient, { withDemoFallback } from './client';
 import { InventoryItem, InventoryItemCreate, InventoryItemUpdate, InventoryStats } from './types';
+import { demoApi } from '@/data/demoStore';
 
 // Lightweight SKU type for dropdowns
 export interface InventorySku {
@@ -11,24 +12,45 @@ export interface InventorySku {
 
 export const inventoryApi = {
   getAll: (params?: { search?: string; category?: string; status?: string; limit?: number; offset?: number }): Promise<InventoryItem[]> =>
-    apiClient.get('/inventory', { params }),
+    withDemoFallback(
+      () => apiClient.get('/inventory', { params }),
+      () => demoApi.inventory.getAll(params)
+    ),
 
   getById: (id: number): Promise<InventoryItem> =>
-    apiClient.get(`/inventory/${id}`),
+    withDemoFallback(
+      () => apiClient.get(`/inventory/${id}`),
+      () => demoApi.inventory.getById(id)
+    ),
 
   create: (data: InventoryItemCreate): Promise<InventoryItem> =>
-    apiClient.post('/inventory', data),
+    withDemoFallback(
+      () => apiClient.post('/inventory', data),
+      () => demoApi.inventory.create(data)
+    ),
 
   update: (id: number, data: InventoryItemUpdate): Promise<InventoryItem> =>
-    apiClient.patch(`/inventory/${id}`, data),
+    withDemoFallback(
+      () => apiClient.patch(`/inventory/${id}`, data),
+      () => demoApi.inventory.update(id, data)
+    ),
 
   delete: (id: number): Promise<any> =>
-    apiClient.delete(`/inventory/${id}`),
+    withDemoFallback(
+      () => apiClient.delete(`/inventory/${id}`),
+      () => demoApi.inventory.delete(id)
+    ),
 
   getStats: (): Promise<InventoryStats> =>
-    apiClient.get('/inventory/stats'),
+    withDemoFallback(
+      () => apiClient.get('/inventory/stats'),
+      () => demoApi.inventory.getStats()
+    ),
 
   // Lightweight endpoint for dropdowns
   getSkus: (): Promise<InventorySku[]> =>
-    apiClient.get('/inventory/skus'),
+    withDemoFallback(
+      () => apiClient.get('/inventory/skus'),
+      () => demoApi.inventory.getSkus()
+    ),
 };

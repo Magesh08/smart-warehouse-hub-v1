@@ -5,8 +5,9 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../components/ui/card';
-import { KeyRound, User as UserIcon, Lock, Sparkles, Activity } from 'lucide-react';
+import { KeyRound, User as UserIcon, Lock, Sparkles, Activity, Play } from 'lucide-react';
 import { useToast } from '../hooks/use-toast';
+import { setAppMode } from '@/data/demoStore';
 
 export const Login: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -30,9 +31,28 @@ export const Login: React.FC = () => {
     setLoading(true);
     try {
       await login({ username, password });
-      navigate('/smartwarehouseapp');
+      navigate('/');
     } catch (err: any) {
-      // Error is handled in context/api, but reset loading
+      toast({
+        title: 'Login Failed',
+        description: err?.message || 'Invalid credentials.',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    setLoading(true);
+    try {
+      setAppMode('demo');
+      await login({ username: 'admin', password: 'demo-mode' });
+      toast({
+        title: 'Demo Mode Active',
+        description: 'Exploring SmartWMS with interactive local dummy data.',
+      });
+      navigate('/');
     } finally {
       setLoading(false);
     }
@@ -120,6 +140,16 @@ export const Login: React.FC = () => {
                 className="w-full bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-white font-semibold py-2.5 rounded-xl shadow-[0_0_15px_rgba(6,182,212,0.2)] hover:shadow-[0_0_20px_rgba(6,182,212,0.4)] disabled:opacity-50 gap-2 transition-all duration-300"
               >
                 {loading ? 'Verifying Gateway...' : 'Unlock Portal'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading}
+                onClick={handleDemoLogin}
+                className="w-full border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 font-medium py-2.5 rounded-xl gap-2 transition-all duration-300"
+              >
+                <Play className="w-4 h-4" />
+                Enter Demo Mode (No Backend Needed)
               </Button>
               <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
                 <Sparkles className="w-3.5 h-3.5 text-cyan-500 animate-pulse" />

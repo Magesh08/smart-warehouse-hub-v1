@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { isDemoActive, subscribeModeChange } from '@/data/demoStore';
 
 interface ReconnectOptions {
   initialDelay: number;
@@ -51,6 +52,10 @@ export function useWarehouseWebSocket(
 
   const connect = useCallback(() => {
     if (!isMountedRef.current) return;
+    if (isDemoActive()) {
+      updateState({ connected: true, reconnecting: false, retryCount: 0 });
+      return;
+    }
 
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
     const wsBase = import.meta.env.VITE_WS_URL || `${proto}://${window.location.host}`;
@@ -87,6 +92,10 @@ export function useWarehouseWebSocket(
             queryClient.invalidateQueries({ queryKey: ['dashboard'] });
           } else if (eventType.startsWith('robot.')) {
             queryClient.invalidateQueries({ queryKey: ['robots'] });
+            queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+          } else if (eventType.startsWith('fault_alert.')) {
+            queryClient.invalidateQueries({ queryKey: ['faultAlerts'] });
+            queryClient.invalidateQueries({ queryKey: ['faultAlertStats'] });
             queryClient.invalidateQueries({ queryKey: ['dashboard'] });
           }
         }
@@ -130,7 +139,18 @@ export function useWarehouseWebSocket(
     retryCountRef.current = 0;
     connect();
 
+    const unsub = subscribeModeChange(() => {
+      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+      retryCountRef.current = 0;
+      connect();
+    });
+
     return () => {
+      unsub();
       isMountedRef.current = false;
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
