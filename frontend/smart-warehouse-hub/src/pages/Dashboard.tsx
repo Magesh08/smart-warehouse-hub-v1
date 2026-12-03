@@ -4,8 +4,11 @@ import { motion } from "framer-motion";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area } from "recharts";
 import { useDashboardData } from "@/hooks/use-dashboard";
 import { useInventoryItems } from "@/hooks/use-inventory";
-import { useOrders } from "@/hooks/use-orders";
+import { useCreateOrder, useOrders } from "@/hooks/use-orders";
 import { Button } from "@/components/ui/button";
+import { Warehouse3DViewer } from "@/components/dashboard/Warehouse3DViewer";
+import { useToast } from "@/hooks/use-toast";
+import type { InventoryItem } from "@/api/types";
 
 const rackUtilizationPlaceholder = [
   { rack: 'A', usage: 75 },
@@ -48,6 +51,27 @@ export default function Dashboard() {
   const { data: dashData, isLoading, isError, refetch, isFetching } = useDashboardData();
   const { data: items = [] } = useInventoryItems();
   const { data: orders = [] } = useOrders();
+  const createOrder = useCreateOrder();
+  const { toast } = useToast();
+
+  const handleQuickOrder = (item: InventoryItem) => {
+    const orderId = `ORD-${Math.floor(3000 + Math.random() * 6999)}`;
+    createOrder.mutate(
+      {
+        orderId,
+        items: [{ sku: item.sku, name: item.name, quantity: 1 }],
+        notes: `3D AGV Pick from Rack ${item.rack} · ${item.slot}`,
+      },
+      {
+        onSuccess: () => {
+          toast({
+            title: `Order ${orderId} Dispatched`,
+            description: `AGV en route to Rack ${item.rack} (${item.slot}) to pick ${item.sku}.`,
+          });
+        },
+      }
+    );
+  };
 
   const inv = dashData?.inventory;
   const ord = dashData?.orders;
@@ -118,6 +142,14 @@ export default function Dashboard() {
           icon={TrendingUp}
         />
       </div>
+
+      {/* Live 3D Warehouse & AGV Digital Twin */}
+      <Warehouse3DViewer
+        items={items}
+        orders={orders}
+        onQuickOrder={handleQuickOrder}
+        creatingOrder={createOrder.isPending}
+      />
 
       {/* System Power Metrics (static for now, IoT integration point) */}
       <div>

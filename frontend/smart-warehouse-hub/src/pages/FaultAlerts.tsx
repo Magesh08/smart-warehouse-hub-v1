@@ -66,22 +66,264 @@ const STATUS_STYLES: Record<FaultStatus, string> = {
   resolved: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
 };
 
+interface FaultPreset {
+  id: string;
+  label: string;
+  sourceType: FaultSourceType;
+  sourceId: string;
+  title: string;
+  severity: FaultSeverity;
+  location: string;
+  errorCode: string;
+  description: string;
+}
+
+const WAREHOUSE_FAULT_PRESETS: FaultPreset[] = [
+  {
+    id: "lidar-timeout",
+    label: "[Robot] LiDAR Obstacle Sensor Timeout (AMR-02)",
+    sourceType: "robot",
+    sourceId: "AMR-02",
+    title: "LiDAR Obstacle Sensor Timeout",
+    severity: "critical",
+    location: "Zone A - Aisle 2",
+    errorCode: "ERR_LIDAR_TIMEOUT",
+    description: "Front 360 LiDAR scan frame delayed >350ms during aisle navigation.",
+  },
+  {
+    id: "slam-lost",
+    label: "[Robot] Navigation / SLAM Localization Lost (AMR-01)",
+    sourceType: "robot",
+    sourceId: "AMR-01",
+    title: "Navigation SLAM Localization Lost",
+    severity: "critical",
+    location: "Zone B - Aisle 1",
+    errorCode: "ERR_SLAM_LOST",
+    description: "AGV lost pose confidence below 0.35; awaiting operator relocalization.",
+  },
+  {
+    id: "fork-jam",
+    label: "[Robot] Telescopic Fork Lift Jam (AMR-03)",
+    sourceType: "robot",
+    sourceId: "AMR-03",
+    title: "Telescopic Fork Lift Jam",
+    severity: "high",
+    location: "Zone A - Rack A1",
+    errorCode: "ERR_FORK_JAM",
+    description: "Lift carriage stalled at 1.45m tier height during pallet extraction.",
+  },
+  {
+    id: "low-battery",
+    label: "[Robot] Low Battery Threshold <20% (AMR-04)",
+    sourceType: "robot",
+    sourceId: "AMR-04",
+    title: "Low Battery Threshold Warning",
+    severity: "medium",
+    location: "Charging Bay",
+    errorCode: "BAT_LOW_20",
+    description: "Battery voltage dropped below 20% while returning to charging dock.",
+  },
+  {
+    id: "motor-overheat",
+    label: "[Robot] Drive Motor Overtemperature (AMR-05)",
+    sourceType: "robot",
+    sourceId: "AMR-05",
+    title: "Drive Motor Overtemperature",
+    severity: "high",
+    location: "Zone C - Aisle 2",
+    errorCode: "ERR_MOTOR_TEMP",
+    description: "Left hub drive motor exceeded 78°C under continuous load.",
+  },
+  {
+    id: "estop-triggered",
+    label: "[Robot] Emergency Stop (E-Stop) Triggered (AMR-01)",
+    sourceType: "robot",
+    sourceId: "AMR-01",
+    title: "Emergency Stop Triggered",
+    severity: "critical",
+    location: "Dock Bay 1",
+    errorCode: "ERR_ESTOP_ACTIVE",
+    description: "Hardware safety bumper or E-stop loop engaged; motion halted.",
+  },
+  {
+    id: "cam-frame-drop",
+    label: "[Camera] Overhead Vision Feed Frame Drop (CAM-B2)",
+    sourceType: "camera",
+    sourceId: "CAM-B2",
+    title: "Overhead Vision Feed Frame Drop",
+    severity: "high",
+    location: "Dock Bay 2",
+    errorCode: "CAM_FRAME_DROP",
+    description: "RTSP stream packet loss exceeded 12% on pallet inspection bay.",
+  },
+  {
+    id: "cam-depth-glare",
+    label: "[Camera] Depth Camera Auto-Exposure / Glare (CAM-D1)",
+    sourceType: "camera",
+    sourceId: "CAM-D1",
+    title: "Depth Camera Auto-Exposure Fault",
+    severity: "high",
+    location: "Dock Bay 1",
+    errorCode: "CAM_DEPTH_LOW_CONF",
+    description: "Ambient glare caused RGB-D depth confidence to fall below 0.45.",
+  },
+  {
+    id: "cam-qr-fail",
+    label: "[Camera] Barcode / QR Scanner Read Failure (CAM-A1)",
+    sourceType: "camera",
+    sourceId: "CAM-A1",
+    title: "Barcode / QR Read Failure",
+    severity: "medium",
+    location: "Zone A - Aisle 1",
+    errorCode: "CAM_QR_DECODE_FAIL",
+    description: "Consecutive pallet label decode failures on rack entry check.",
+  },
+  {
+    id: "cam-offline",
+    label: "[Camera] RTSP Camera Stream Offline (CAM-DOCK-1)",
+    sourceType: "camera",
+    sourceId: "CAM-DOCK-1",
+    title: "RTSP Camera Stream Offline",
+    severity: "critical",
+    location: "Dock Bay 1",
+    errorCode: "CAM_RTSP_OFFLINE",
+    description: "No video frames received from dock vision camera for 15 seconds.",
+  },
+  {
+    id: "rfid-drift",
+    label: "[Sensor] UHF RFID Portal Calibration Drift (RFID-GATE-01)",
+    sourceType: "sensor",
+    sourceId: "RFID-GATE-01",
+    title: "UHF RFID Portal Calibration Drift",
+    severity: "medium",
+    location: "Outbound Gate 1",
+    errorCode: "RFID_READ_DEGRADED",
+    description: "Tag read rate dropped below 90% on outbound dispatch portal.",
+  },
+  {
+    id: "rack-sensor-offline",
+    label: "[Sensor] Rack Slot Presence Sensor Offline (RACK-A1)",
+    sourceType: "sensor",
+    sourceId: "RACK-A1",
+    title: "Rack Slot Presence Sensor Offline",
+    severity: "medium",
+    location: "Zone A - Rack A1",
+    errorCode: "SENS_SLOT_OFFLINE",
+    description: "ToF shelf occupancy sensor stopped reporting slot S01–S04.",
+  },
+  {
+    id: "charger-fault",
+    label: "[Sensor] Charging Dock Contact Fault (CHARGER-BAY-1)",
+    sourceType: "sensor",
+    sourceId: "CHARGER-BAY-1",
+    title: "AGV Charging Dock Contact Fault",
+    severity: "high",
+    location: "Charging Bay",
+    errorCode: "PWR_DOCK_FAULT",
+    description: "Charging pad current draw unstable during AMR-04 docking.",
+  },
+  {
+    id: "temp-spike",
+    label: "[Sensor] Zone Temperature Threshold High (TEMP-ZONE-B)",
+    sourceType: "sensor",
+    sourceId: "TEMP-ZONE-B",
+    title: "Zone Temperature Threshold Exceeded",
+    severity: "high",
+    location: "Zone B - Rack B1",
+    errorCode: "ENV_TEMP_HIGH",
+    description: "Ambient sensor reading 34.5°C exceeded 30°C threshold.",
+  },
+  {
+    id: "wifi-roaming",
+    label: "[Network] Wi-Fi Roaming Handoff Spike (AP-ZONE-C)",
+    sourceType: "network",
+    sourceId: "AP-ZONE-C",
+    title: "Wi-Fi Roaming Handoff Spike",
+    severity: "low",
+    location: "Zone C - Rack C2",
+    errorCode: "NET_ROAM_LATENCY",
+    description: "AMR telemetry latency spiked to 420ms during AP handoff.",
+  },
+  {
+    id: "mqtt-drop",
+    label: "[System] MQTT Telemetry Broker Disconnect (MQTT-BROKER)",
+    sourceType: "system",
+    sourceId: "MQTT-BROKER",
+    title: "MQTT Telemetry Broker Disconnect",
+    severity: "critical",
+    location: "Server Room / Core",
+    errorCode: "SYS_MQTT_DROP",
+    description: "Real-time pub/sub telemetry stream lost connection to broker.",
+  },
+  {
+    id: "db-pool",
+    label: "[System] Database Pool Saturation (DB-POSTGRES)",
+    sourceType: "system",
+    sourceId: "DB-POSTGRES",
+    title: "Database Connection Pool Saturation",
+    severity: "high",
+    location: "Server Room / Core",
+    errorCode: "SYS_DB_POOL",
+    description: "Active DB connections reached 90% of configured pool size.",
+  },
+];
+
+const WAREHOUSE_DEVICES = [
+  "AMR-01", "AMR-02", "AMR-03", "AMR-04", "AMR-05",
+  "CAM-A1", "CAM-B2", "CAM-D1", "CAM-DOCK-1",
+  "RFID-GATE-01", "RFID-GATE-02", "RACK-A1", "RACK-B1", "RACK-C1", "RACK-D1",
+  "CHARGER-BAY-1", "TEMP-ZONE-B", "AP-ZONE-C", "MQTT-BROKER", "DB-POSTGRES",
+];
+
+const WAREHOUSE_LOCATIONS = [
+  "Zone A - Aisle 1",
+  "Zone A - Aisle 2",
+  "Zone A - Rack A1",
+  "Zone B - Aisle 1",
+  "Zone B - Rack B1",
+  "Zone C - Rack C2",
+  "Zone D - Aisle 1",
+  "Dock Bay 1",
+  "Dock Bay 2",
+  "Outbound Gate 1",
+  "Charging Bay",
+  "Server Room / Core",
+];
+
 export default function FaultAlerts() {
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [createOpen, setCreateOpen] = useState(false);
+  const [selectedPreset, setSelectedPreset] = useState("custom");
 
   const [form, setForm] = useState<FaultAlertCreate>({
     sourceType: "robot",
-    sourceId: "",
+    sourceId: "AMR-01",
     title: "",
     description: "",
     severity: "high",
-    location: "",
+    location: "Zone A - Aisle 1",
     errorCode: "",
   });
+
+  const applyPreset = (presetId: string) => {
+    setSelectedPreset(presetId);
+    if (presetId === "custom") return;
+    const preset = WAREHOUSE_FAULT_PRESETS.find((p) => p.id === presetId);
+    if (preset) {
+      setForm({
+        sourceType: preset.sourceType,
+        sourceId: preset.sourceId,
+        title: preset.title,
+        severity: preset.severity,
+        location: preset.location,
+        errorCode: preset.errorCode,
+        description: preset.description,
+      });
+    }
+  };
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -418,6 +660,23 @@ export default function FaultAlerts() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Quick Fault Preset (All Warehouse Issues)</Label>
+              <Select value={selectedPreset} onValueChange={applyPreset}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Choose a warehouse fault or enter custom..." />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="custom">Custom Fault (Enter manually)</SelectItem>
+                  {WAREHOUSE_FAULT_PRESETS.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Source Type</Label>
@@ -429,11 +688,11 @@ export default function FaultAlerts() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="robot">Robot</SelectItem>
-                    <SelectItem value="camera">Camera</SelectItem>
-                    <SelectItem value="sensor">Sensor</SelectItem>
-                    <SelectItem value="network">Network</SelectItem>
-                    <SelectItem value="system">System</SelectItem>
+                    <SelectItem value="robot">Robot / AGV</SelectItem>
+                    <SelectItem value="camera">Camera / Vision</SelectItem>
+                    <SelectItem value="sensor">Sensor / RFID / Dock</SelectItem>
+                    <SelectItem value="network">Network / Wi-Fi</SelectItem>
+                    <SelectItem value="system">System / Broker / DB</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -459,8 +718,26 @@ export default function FaultAlerts() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Device / Source ID *</Label>
+                <Select
+                  value={WAREHOUSE_DEVICES.includes(form.sourceId) ? form.sourceId : "__custom__"}
+                  onValueChange={(v) => {
+                    if (v !== "__custom__") setForm({ ...form, sourceId: v });
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select device..." />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-64">
+                    {WAREHOUSE_DEVICES.map((dev) => (
+                      <SelectItem key={dev} value={dev}>
+                        {dev}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="__custom__">Custom Device...</SelectItem>
+                  </SelectContent>
+                </Select>
                 <Input
-                  placeholder="e.g. AMR-01, CAM-B2"
+                  placeholder="Or type device ID (e.g. AMR-01)"
                   value={form.sourceId}
                   onChange={(e) => setForm({ ...form, sourceId: e.target.value })}
                   required
@@ -488,11 +765,24 @@ export default function FaultAlerts() {
 
             <div className="space-y-1.5">
               <Label>Location</Label>
-              <Input
-                placeholder="e.g. Zone A - Aisle 2"
-                value={form.location || ""}
-                onChange={(e) => setForm({ ...form, location: e.target.value })}
-              />
+              <Select
+                value={WAREHOUSE_LOCATIONS.includes(form.location || "") ? form.location : "__custom__"}
+                onValueChange={(v) => {
+                  if (v !== "__custom__") setForm({ ...form, location: v });
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select warehouse location..." />
+                </SelectTrigger>
+                <SelectContent className="max-h-64">
+                  {WAREHOUSE_LOCATIONS.map((loc) => (
+                    <SelectItem key={loc} value={loc}>
+                      {loc}
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="__custom__">Custom Location...</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1.5">
